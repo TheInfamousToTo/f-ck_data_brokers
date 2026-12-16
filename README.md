@@ -91,6 +91,38 @@ docker run -p 8080:8080 -v fdb-data:/data fuck-data-brokers
 
 Open `http://localhost:8080/`. The first visit asks you to choose the app's password (10 characters or more); after that it asks for it, with its own sign-in page. Set it straight away: until then, whoever opens the page first chooses it. To fix the password from outside instead, pass `-e FDB_UI_PASSWORD=...`. Behind a reverse proxy or a DNS name, also set `FDB_UI_ALLOWED_HOSTS` to that name: any other name gets "Wrong host". Everything lives in the `/data` volume.
 
+**Self-hosting with the ready-made image.** Every change on this fork's `main` is built for amd64 and arm64 (a Raspberry Pi works) as `ghcr.io/theinfamoustoto/f-ck_data_brokers`, so there is nothing to build. With Docker Compose, save this as `compose.yaml` and run `docker compose up -d`:
+
+```yaml
+services:
+  fdb:
+    image: ghcr.io/theinfamoustoto/f-ck_data_brokers:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - fdb-data:/data
+    environment:
+      # The name you open it by, behind a reverse proxy (any other name gets "Wrong host"):
+      # FDB_UI_ALLOWED_HOSTS: fdb.example.org
+      # Fix the password here instead of choosing it on the first visit:
+      # FDB_UI_PASSWORD: change-me-to-something-long
+      # A mail server that sends for everyone, so nobody needs an app password (see below):
+      # FDB_RELAY_HOST: smtp.example.org
+      # FDB_RELAY_PORT: "587"
+      # FDB_RELAY_USER: user
+      # FDB_RELAY_PASS: secret
+      # FDB_RELAY_FROM: privacy@example.org
+      # FDB_RELAY_DAILY_LIMIT: "30"
+      # Connect Gmail (or set it up in the app's Settings):
+      # FDB_GOOGLE_CLIENT_ID: ...
+      # FDB_GOOGLE_CLIENT_SECRET: ...
+volumes:
+  fdb-data:
+```
+
+Put it behind HTTPS before opening it to the internet: the sign-in cookie is marked secure when the proxy sends `X-Forwarded-Proto: https`. Update with `docker compose pull && docker compose up -d`; your data stays in the volume. Keep the password and any mail server password out of files you share, for example in an `.env` file next to `compose.yaml`.
+
 **Sending without app passwords.** Under *Letters & sending* the app offers up to three ways to send by itself:
 
 - **Connect Gmail.** Each account signs in with Google once and its letters go out from its own Gmail, filed in Sent. The app asks only for permission to send, never to read. Whoever runs the app registers it with Google once (a free OAuth client); *Settings* walks through it step by step and shows the redirect address to give Google. The client can also come from `FDB_GOOGLE_CLIENT_ID` and `FDB_GOOGLE_CLIENT_SECRET`.
